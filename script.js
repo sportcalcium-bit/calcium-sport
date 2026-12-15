@@ -1606,7 +1606,8 @@ function teamLogoImage(url,teamName='Team logo'){
   return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry&&'${escapeAttr(fallback)}'){this.dataset.logoRetry='1';this.src='${escapeAttr(fallback)}';}else if(!this.dataset.logoProxy&&'${escapeAttr(proxy)}'){this.dataset.logoProxy='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
 }
 function renderTeamLogo(url,teamName){
-  if(!url) return '<span class="team-logo team-logo-empty"></span>';
+  const hasSource=!!(url||window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]);
+  if(!hasSource) return '<span class="team-logo team-logo-empty"></span>';
   return `<span class="team-logo">${teamLogoImage(url,teamName||'Team logo')}</span>`;
 }
 function buildPlayerImageLookup(players){
