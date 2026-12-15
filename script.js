@@ -1594,9 +1594,16 @@ function renderKnockoutBracketMatch(match){
 function renderStats(){ const stats=getFilteredStats(); renderStatList('topScorers',stats,'Goals','topScorers'); renderStatList('topAssists',stats,'Assists','topAssists'); renderStatList('cleanSheets',stats,'CleanSheets','cleanSheets'); renderStatList('yellowCards',stats,'YellowCards','yellowCards'); renderStatList('redCards',stats,'RedCards','redCards'); }
 function renderStatList(id,stats,key,expandKey){ const all=stats.filter(r=>Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||String(a.Player||'').localeCompare(String(b.Player||''))); if(!all.length){ setHTML(id,'<div class="empty">No data yet.</div>'); return; } const visible=expandedStats[expandKey]?all:all.slice(0,3); const rows=visible.map((r,i)=>`<div class="stat-row"><span class="stat-rank">${i+1}</span><span class="stat-player">${renderTeamLogo(r.Logo,r.Team)}${renderPlayerLink(r.Player,'stat-player-name',r.Team)}</span><strong class="stat-value">${safeNumber(r[key])}</strong></div>`).join(''); const btn=all.length>3?`<button class="stat-toggle" type="button" onclick="toggleStatList('${expandKey}')">${expandedStats[expandKey]?'Show less':`See more (${all.length})`}</button>`:''; setHTML(id,rows+btn); }
 window.toggleStatList = key => { expandedStats[key]=!expandedStats[key]; renderStats(); };
+// Match team crests by the same canonical spelling used throughout the site.
+window.CALCIUM_LOGO_KEYS=new Map(
+  Object.entries(window.CALCIUM_LOGO_FALLBACKS||{}).map(([team,url])=>[normaliseTeamName(team),url])
+);
 function teamLogoImage(url,teamName='Team logo'){
   const original=String(url||'').trim();
-  const stable=window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]||'';
+  const name=String(teamName||'').trim();
+  const stable=window.CALCIUM_LOGO_FALLBACKS?.[name]
+    || window.CALCIUM_LOGO_KEYS?.get(normaliseTeamName(name))
+    || '';
   const source=stable||original;
   if(!source)return '';
   // Prefer confirmed GitHub-hosted badges; keep the spreadsheet URL as
@@ -1606,7 +1613,7 @@ function teamLogoImage(url,teamName='Team logo'){
   return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry&&'${escapeAttr(fallback)}'){this.dataset.logoRetry='1';this.src='${escapeAttr(fallback)}';}else if(!this.dataset.logoProxy&&'${escapeAttr(proxy)}'){this.dataset.logoProxy='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
 }
 function renderTeamLogo(url,teamName){
-  const hasSource=!!(url||window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]);
+  const hasSource=!!(url||window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]||window.CALCIUM_LOGO_KEYS?.get(normaliseTeamName(teamName)));
   if(!hasSource) return '<span class="team-logo team-logo-empty"></span>';
   return `<span class="team-logo">${teamLogoImage(url,teamName||'Team logo')}</span>`;
 }
