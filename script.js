@@ -1595,12 +1595,15 @@ function renderStats(){ const stats=getFilteredStats(); renderStatList('topScore
 function renderStatList(id,stats,key,expandKey){ const all=stats.filter(r=>Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||String(a.Player||'').localeCompare(String(b.Player||''))); if(!all.length){ setHTML(id,'<div class="empty">No data yet.</div>'); return; } const visible=expandedStats[expandKey]?all:all.slice(0,3); const rows=visible.map((r,i)=>`<div class="stat-row"><span class="stat-rank">${i+1}</span><span class="stat-player">${renderTeamLogo(r.Logo,r.Team)}${renderPlayerLink(r.Player,'stat-player-name',r.Team)}</span><strong class="stat-value">${safeNumber(r[key])}</strong></div>`).join(''); const btn=all.length>3?`<button class="stat-toggle" type="button" onclick="toggleStatList('${expandKey}')">${expandedStats[expandKey]?'Show less':`See more (${all.length})`}</button>`:''; setHTML(id,rows+btn); }
 window.toggleStatList = key => { expandedStats[key]=!expandedStats[key]; renderStats(); };
 function teamLogoImage(url,teamName='Team logo'){
-  const source=String(url||'').trim();
-  if(!source) return '';
-  // Third-party badge hosts can block embedded images. Retry through an image
-  // proxy without losing the original URL or changing the existing logo layout.
-  const proxy='https://images.weserv.nl/?url='+encodeURIComponent(source);
-  return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry){this.dataset.logoRetry='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
+  const original=String(url||'').trim();
+  const stable=window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]||'';
+  const source=stable||original;
+  if(!source)return '';
+  // Prefer confirmed GitHub-hosted badges; keep the spreadsheet URL as
+  // fallback for clubs not covered by the asset library.
+  const proxy=original?'https://images.weserv.nl/?url='+encodeURIComponent(original):'';
+  const fallback=stable&&original?original:proxy;
+  return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry&&'${escapeAttr(fallback)}'){this.dataset.logoRetry='1';this.src='${escapeAttr(fallback)}';}else if(!this.dataset.logoProxy&&'${escapeAttr(proxy)}'){this.dataset.logoProxy='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
 }
 function renderTeamLogo(url,teamName){
   if(!url) return '<span class="team-logo team-logo-empty"></span>';
