@@ -985,6 +985,28 @@ function getMatchStorageKey(match){
   ].join('|');
 }
 
+function prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches){
+  const isCup = match =>
+    !isMyGamesNationalTeamMatch(match) &&
+    (isCupCompetition(match) || isMyGamesUCL(match) ||
+     isMyGamesUEL(match) || isMyGamesUECL(match));
+
+  const slots = [...assignment]
+    .filter(([match]) => isCup(match) || isMyGamesDomesticLeague(match))
+    .sort(([a,aDate],[b,bDate]) =>
+      aDate.localeCompare(bDate) || compareMatches(a,b));
+
+  const cups = slots.filter(([match]) => isCup(match));
+  const leagues = slots.filter(([match]) => !isCup(match));
+  const ordered = cups.concat(leagues);
+
+  // No change if the existing week already has all cups before leagues.
+  if(slots.every(([match],i) => match===ordered[i][0])) return;
+
+  // Reuse exactly the original day slots: no new days, no lost games.
+  ordered.forEach(([match],i) => assignment.set(match,slots[i][1]));
+}
+
 function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compareMatches){
   const weekKey = dayDates.Monday;
   const pastWeek = dayDates.Sunday < snapshotKey;
@@ -1032,6 +1054,11 @@ function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compar
     fillDaysInCalendarOrder(remaining,eligible,computeDayQuotas(remaining.length,eligible))
       .forEach((day,match)=>assignment.set(match,dayDates[day]));
   }
+
+  // Saved or frozen daily assignments can leave a late-added cup
+  // after league games. Keep the day's match counts, but give cup
+  // fixtures the earliest available cup/league slots in the week.
+  prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches);
 
   if(currentWeek){
     store.weeks[weekKey] = {
@@ -3072,9 +3099,10 @@ function compareCompetitionNamePriorityFromName(groupName,a,b){ const key={Engla
    1. UEFA Champions League
    2. UEFA Europa League
    3. UEFA Conference League
-   4. Domestic Cups and midweek league fixtures (Tuesday–Thursday):
-      France -> Germany -> Spain -> Italy -> England
-   5. Weekend Domestic Leagues (Friday–Monday):
+   4. Domestic Cups: France -> Germany -> Spain -> Italy -> England
+   5. International and other cups (e.g. FIFA Intercontinental Cup)
+   6. Midweek domestic leagues (Tuesday–Thursday)
+   7. Weekend domestic leagues (Friday–Monday):
       France -> Germany -> Spain -> Italy -> England
 
    Inside the SAME competition and priority band, REAL kickoff datetime is absolute.
@@ -3267,18 +3295,21 @@ function getMyGamesPriorityTier(match){
     MY_GAMES_DOMESTIC_COUNTRY_ORDER
       .indexOf(country);
 
-  if(
-    countryIndex!==-1 &&
-    (isCupCompetition(match) || isMyGamesMidweekLeagueMatch(match))
-  ){
+  if(countryIndex!==-1 && isCupCompetition(match)){
     return 10+countryIndex;
   }
 
-  if(
-    countryIndex!==-1 &&
-    isMyGamesDomesticLeague(match)
-  ){
+  // International and other non-domestic cups follow domestic cups,
+  // but precede every domestic league fixture.
+  if(isCupCompetition(match)) return 15;
+
+  // Preserve the existing midweek-before-weekend league distinction.
+  if(countryIndex!==-1 && isMyGamesMidweekLeagueMatch(match)){
     return 20+countryIndex;
+  }
+
+  if(countryIndex!==-1 && isMyGamesDomesticLeague(match)){
+    return 30+countryIndex;
   }
 
   return 100;
