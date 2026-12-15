@@ -1594,7 +1594,18 @@ function renderKnockoutBracketMatch(match){
 function renderStats(){ const stats=getFilteredStats(); renderStatList('topScorers',stats,'Goals','topScorers'); renderStatList('topAssists',stats,'Assists','topAssists'); renderStatList('cleanSheets',stats,'CleanSheets','cleanSheets'); renderStatList('yellowCards',stats,'YellowCards','yellowCards'); renderStatList('redCards',stats,'RedCards','redCards'); }
 function renderStatList(id,stats,key,expandKey){ const all=stats.filter(r=>Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||String(a.Player||'').localeCompare(String(b.Player||''))); if(!all.length){ setHTML(id,'<div class="empty">No data yet.</div>'); return; } const visible=expandedStats[expandKey]?all:all.slice(0,3); const rows=visible.map((r,i)=>`<div class="stat-row"><span class="stat-rank">${i+1}</span><span class="stat-player">${renderTeamLogo(r.Logo,r.Team)}${renderPlayerLink(r.Player,'stat-player-name',r.Team)}</span><strong class="stat-value">${safeNumber(r[key])}</strong></div>`).join(''); const btn=all.length>3?`<button class="stat-toggle" type="button" onclick="toggleStatList('${expandKey}')">${expandedStats[expandKey]?'Show less':`See more (${all.length})`}</button>`:''; setHTML(id,rows+btn); }
 window.toggleStatList = key => { expandedStats[key]=!expandedStats[key]; renderStats(); };
-function renderTeamLogo(url,teamName){ if(!url) return '<span class="team-logo team-logo-empty"></span>'; return `<span class="team-logo"><img src="${escapeAttr(url)}" alt="${escapeAttr(teamName||'Team logo')}" loading="lazy"></span>`; }
+function teamLogoImage(url,teamName='Team logo'){
+  const source=String(url||'').trim();
+  if(!source) return '';
+  // Third-party badge hosts can block embedded images. Retry through an image
+  // proxy without losing the original URL or changing the existing logo layout.
+  const proxy='https://images.weserv.nl/?url='+encodeURIComponent(source);
+  return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry){this.dataset.logoRetry='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
+}
+function renderTeamLogo(url,teamName){
+  if(!url) return '<span class="team-logo team-logo-empty"></span>';
+  return `<span class="team-logo">${teamLogoImage(url,teamName||'Team logo')}</span>`;
+}
 function buildPlayerImageLookup(players){
   const lookup=new Map();
   if(!Array.isArray(players)) return lookup;
@@ -1892,7 +1903,7 @@ function renderMatchDetail(match,eventsLoading=false){
 
         <button type="button" class="match-main-team game-team-link" ${gameTeamAction(match.HomeTeam,match.MatchID||match.ID)}>
           <div class="match-main-logo">
-            ${match.HomeLogo ? `<img src="${escapeAttr(match.HomeLogo)}" alt="">` : ''}
+            ${teamLogoImage(match.HomeLogo,match.HomeTeam)}
           </div>
           <strong>${escapeHTML(match.HomeTeam)}</strong>
         </button>
@@ -1904,7 +1915,7 @@ function renderMatchDetail(match,eventsLoading=false){
 
         <button type="button" class="match-main-team game-team-link" ${gameTeamAction(match.AwayTeam,match.MatchID||match.ID)}>
           <div class="match-main-logo">
-            ${match.AwayLogo ? `<img src="${escapeAttr(match.AwayLogo)}" alt="">` : ''}
+            ${teamLogoImage(match.AwayLogo,match.AwayTeam)}
           </div>
           <strong>${escapeHTML(match.AwayTeam)}</strong>
         </button>
