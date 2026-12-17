@@ -1079,7 +1079,8 @@ function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compar
   // after league games. Keep the day's match counts, but give cup
   // fixtures the earliest available cup/league slots in the week.
   prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches);
-  prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches);
+  // Do not rewrite the historical placement of completed weeks.
+  if(!pastWeek) prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches);
 
   if(currentWeek){
     store.weeks[weekKey] = {
