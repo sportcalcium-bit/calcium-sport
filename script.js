@@ -3309,7 +3309,7 @@ function getMyGamesPriorityTier(match){
   if(isMyGamesUCL(match)) return 10;
   if(isMyGamesUEL(match)) return 11;
   if(isMyGamesUECL(match)) return 12;
-  if(getCompetitionCategoryKey(match)==='europe' && isCupCompetition(match)) return 13;
+  if((getCompetitionCategoryKey(match)==='europe' || getMyGamesCompetitionName(match).includes('uefa super cup')) && isCupCompetition(match)) return 13;
 
   // Other club cups, including international cups, follow UEFA competitions.
   if(isCupCompetition(match)) return 20;
