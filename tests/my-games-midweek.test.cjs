@@ -19,15 +19,15 @@ context.matches = [
   {MatchID:'english-weekend',Competition:'Premier League',Date:'31/10/2026',Time:'12:30'}
 ];
 assert.equal(run(`matches.slice().sort(compareMyGamesMatches).map(m=>m.MatchID).join(',')`),
-  'europe,french-midweek,german-cup,serie-midweek-early,serie-midweek-late,english-cup,serie-weekend,english-weekend');
+  'german-cup,english-cup,europe,french-midweek,serie-midweek-early,serie-midweek-late,serie-weekend,english-weekend');
 for(const date of ['2026-10-30','2026-10-31','2026-11-01','2026-11-02']){
   context.fixture = {Competition:'Serie A',Date:date};
   assert.equal(run('isMyGamesMidweekLeagueMatch(fixture)'),false);
-  assert.equal(run('getMyGamesPriorityTier(fixture)'),23);
+  assert.equal(run('getMyGamesPriorityTier(fixture)'),43);
 }
 for(const date of ['2026-10-27','2026-10-28','2026-10-29']){
   context.fixture = {Competition:'Serie A',Date:date};
-  assert.equal(run('getMyGamesPriorityTier(fixture)'),13);
+  assert.equal(run('getMyGamesPriorityTier(fixture)'),33);
 }
 context.fixture = {Competition:'Serie A',Date:''};
 assert.equal(run('isMyGamesMidweekLeagueMatch(fixture)'),false);
