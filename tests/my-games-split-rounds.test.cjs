@@ -60,11 +60,11 @@ assert.equal(
 );
 assert.equal(run('new Set([...reordered.values()]).size'), 5);
 
-// Normal league weeks and completed historical weeks must not be reshuffled.
+// Completed historical weeks remain unchanged; ordinary weeks follow the canonical country order.
 run(`
 var plainFixtures=fixtures.filter(m=>m.MatchID!=='prem-weekend');
 var ordinary=new Map(plainFixtures.map((m,i)=>[m,MY_GAMES_PLAY_DAYS[i]]));
-prioritiseMyGamesSplitLeagueRounds(ordinary,splitComparator);
+prioritiseMyGamesAcrossWeek(ordinary,splitComparator);
 `);
 assert.equal(run('[...ordinary.values()].join(",")'), 'Monday,Tuesday,Wednesday,Thursday,Friday');
 
