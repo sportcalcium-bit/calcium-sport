@@ -1007,6 +1007,26 @@ function prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches){
   ordered.forEach(([match],i) => assignment.set(match,slots[i][1]));
 }
 
+// A competition can play twice in one planning week. Its midweek round
+// must not pull its weekend round ahead of the other countries' weekend games.
+// Only rebalance league slots when such a split actually exists.
+function prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches){
+  const leagueSlots=[...assignment]
+    .filter(([match])=>isMyGamesDomesticLeague(match))
+    .sort(([a,aDate],[b,bDate])=>aDate.localeCompare(bDate)||compareMatches(a,b));
+
+  const bands=new Map();
+  for(const [match] of leagueSlots){
+    const key=getMyGamesCanonicalCompetitionKey(match);
+    if(!bands.has(key))bands.set(key,new Set());
+    bands.get(key).add(isMyGamesMidweekLeagueMatch(match)?'midweek':'weekend');
+  }
+  if(![...bands.values()].some(band=>band.size>1))return;
+
+  const ordered=leagueSlots.map(([match])=>match).sort(compareMatches);
+  ordered.forEach((match,index)=>assignment.set(match,leagueSlots[index][1]));
+}
+
 function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compareMatches){
   const weekKey = dayDates.Monday;
   const pastWeek = dayDates.Sunday < snapshotKey;
@@ -1059,6 +1079,7 @@ function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compar
   // after league games. Keep the day's match counts, but give cup
   // fixtures the earliest available cup/league slots in the week.
   prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches);
+  prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches);
 
   if(currentWeek){
     store.weeks[weekKey] = {
@@ -3372,9 +3393,13 @@ function compareMyGamesMatches(a,b,competitionTiers){
 
   const aCompetition = getMyGamesCanonicalCompetitionKey(a);
   const bCompetition = getMyGamesCanonicalCompetitionKey(b);
+  // Mixed midweek/weekend rounds of the SAME domestic league must use
+  // each fixture's own tier, rather than the minimum tier of its league.
+  const tierFor = (match,key)=>isMyGamesDomesticLeague(match)
+    ? getMyGamesPriorityTier(match)
+    : (competitionTiers?.get(key) ?? getMyGamesPriorityTier(match));
   const tierOrder = aIsNationalTeam ? 0 :
-    (competitionTiers?.get(aCompetition) ?? getMyGamesPriorityTier(a)) -
-    (competitionTiers?.get(bCompetition) ?? getMyGamesPriorityTier(b));
+    tierFor(a,aCompetition) - tierFor(b,bCompetition);
   return tierOrder ||
     aCompetition.localeCompare(bCompetition) ||
     String(a.HomeTeam || '').localeCompare(String(b.HomeTeam || '')) ||
