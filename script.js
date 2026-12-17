@@ -985,46 +985,16 @@ function getMatchStorageKey(match){
   ].join('|');
 }
 
-function prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches){
-  const isCup = match =>
-    !isMyGamesNationalTeamMatch(match) &&
-    (isCupCompetition(match) || isMyGamesUCL(match) ||
-     isMyGamesUEL(match) || isMyGamesUECL(match));
-
-  const slots = [...assignment]
-    .filter(([match]) => isCup(match) || isMyGamesDomesticLeague(match))
-    .sort(([a,aDate],[b,bDate]) =>
-      aDate.localeCompare(bDate) || compareMatches(a,b));
-
-  const cups = slots.filter(([match]) => isCup(match));
-  const leagues = slots.filter(([match]) => !isCup(match));
-  const ordered = cups.concat(leagues);
-
-  // No change if the existing week already has all cups before leagues.
-  if(slots.every(([match],i) => match===ordered[i][0])) return;
-
-  // Reuse exactly the original day slots: no new days, no lost games.
-  ordered.forEach(([match],i) => assignment.set(match,slots[i][1]));
-}
-
-// A competition can play twice in one planning week. Its midweek round
-// must not pull its weekend round ahead of the other countries' weekend games.
-// Only rebalance league slots when such a split actually exists.
-function prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches){
-  const leagueSlots=[...assignment]
-    .filter(([match])=>isMyGamesDomesticLeague(match))
+// Saved assignments may originate from an older priority policy. Reorder
+// only unplayed fixtures into their existing slots, preserving counts per day
+// and never moving matches that have already been completed.
+function prioritiseMyGamesAcrossWeek(assignment,compareMatches){
+  const slots=[...assignment]
+    .filter(([match])=>!isPlayedMatch(match))
     .sort(([a,aDate],[b,bDate])=>aDate.localeCompare(bDate)||compareMatches(a,b));
-
-  const bands=new Map();
-  for(const [match] of leagueSlots){
-    const key=getMyGamesCanonicalCompetitionKey(match);
-    if(!bands.has(key))bands.set(key,new Set());
-    bands.get(key).add(isMyGamesMidweekLeagueMatch(match)?'midweek':'weekend');
-  }
-  if(![...bands.values()].some(band=>band.size>1))return;
-
-  const ordered=leagueSlots.map(([match])=>match).sort(compareMatches);
-  ordered.forEach((match,index)=>assignment.set(match,leagueSlots[index][1]));
+  const ordered=slots.map(([match])=>match).sort(compareMatches);
+  if(slots.every(([match],index)=>match===ordered[index]))return;
+  ordered.forEach((match,index)=>assignment.set(match,slots[index][1]));
 }
 
 function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compareMatches){
@@ -1075,12 +1045,10 @@ function buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,store,compar
       .forEach((day,match)=>assignment.set(match,dayDates[day]));
   }
 
-  // Saved or frozen daily assignments can leave a late-added cup
-  // after league games. Keep the day's match counts, but give cup
-  // fixtures the earliest available cup/league slots in the week.
-  prioritiseMyGamesCupsAcrossWeek(assignment,compareMatches);
-  // Do not rewrite the historical placement of completed weeks.
-  if(!pastWeek) prioritiseMyGamesSplitLeagueRounds(assignment,compareMatches);
+  // Reconcile old saved plans with the full master priority:
+  // national teams, domestic cups, UEFA cups, other cups, midweek leagues,
+  // then regular leagues. Never rearrange completed historical weeks.
+  if(!pastWeek) prioritiseMyGamesAcrossWeek(assignment,compareMatches);
 
   if(currentWeek){
     store.weeks[weekKey] = {
@@ -3140,13 +3108,13 @@ function compareCompetitionNamePriorityFromName(groupName,a,b){ const key={Engla
 
    Global Games is intentionally untouched.
 
-   1. UEFA Champions League
-   2. UEFA Europa League
-   3. UEFA Conference League
-   4. Domestic Cups: France -> Germany -> Spain -> Italy -> England
-   5. International and other cups (e.g. FIFA Intercontinental Cup)
-   6. Midweek domestic leagues (Tuesday–Thursday)
-   7. Weekend domestic leagues (Friday–Monday):
+   1. National-team fixtures (when present)
+   2. Domestic cups: France -> Germany -> Spain -> Italy -> England
+   3. UEFA cups: Champions League -> Europa League -> Conference League
+   4. Other club cups (e.g. FIFA Intercontinental Cup)
+   5. Midweek domestic leagues (Tuesday–Thursday):
+      France -> Germany -> Spain -> Italy -> England
+   6. Regular domestic leagues (Friday–Monday):
       France -> Germany -> Spain -> Italy -> England
 
    Inside the SAME competition and priority band, REAL kickoff datetime is absolute.
@@ -3328,34 +3296,30 @@ function isMyGamesMidweekLeagueMatch(match){
 }
 
 function getMyGamesPriorityTier(match){
-  if(isMyGamesUCL(match)) return 0;
-  if(isMyGamesUEL(match)) return 1;
-  if(isMyGamesUECL(match)) return 2;
+  // This applies even when a national-team fixture is played during a cup week.
+  if(isMyGamesNationalTeamMatch(match)) return -10;
 
-  const country =
-    getCompetitionCategoryKey(match);
+  const countryIndex=MY_GAMES_DOMESTIC_COUNTRY_ORDER
+    .indexOf(getCompetitionCategoryKey(match));
 
-  const countryIndex =
-    MY_GAMES_DOMESTIC_COUNTRY_ORDER
-      .indexOf(country);
+  // Domestic cups must precede every UEFA cup, regardless of actual kickoff.
+  if(countryIndex!==-1 && isCupCompetition(match)) return countryIndex;
 
-  if(countryIndex!==-1 && isCupCompetition(match)){
-    return 10+countryIndex;
-  }
+  // Preserve the familiar UEFA cup order inside the UEFA priority group.
+  if(isMyGamesUCL(match)) return 10;
+  if(isMyGamesUEL(match)) return 11;
+  if(isMyGamesUECL(match)) return 12;
+  if(getCompetitionCategoryKey(match)==='europe' && isCupCompetition(match)) return 13;
 
-  // International and other non-domestic cups follow domestic cups,
-  // but precede every domestic league fixture.
-  if(isCupCompetition(match)) return 15;
+  // Other club cups, including international cups, follow UEFA competitions.
+  if(isCupCompetition(match)) return 20;
 
-  // Preserve the existing midweek-before-weekend league distinction.
   if(countryIndex!==-1 && isMyGamesMidweekLeagueMatch(match)){
-    return 20+countryIndex;
-  }
-
-  if(countryIndex!==-1 && isMyGamesDomesticLeague(match)){
     return 30+countryIndex;
   }
-
+  if(countryIndex!==-1 && isMyGamesDomesticLeague(match)){
+    return 40+countryIndex;
+  }
   return 100;
 }
 
