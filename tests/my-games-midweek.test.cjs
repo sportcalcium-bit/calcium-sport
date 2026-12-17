@@ -31,6 +31,7 @@ for(const date of ['2026-10-27','2026-10-28','2026-10-29']){
 }
 context.fixture = {Competition:'Serie A',Date:''};
 assert.equal(run('isMyGamesMidweekLeagueMatch(fixture)'),false);
+assert.equal(run("getMyGamesPriorityTier({Competition:'UEFA Super Cup'})"),13);
 for(const fixture of [
   {Competition:'UEFA Nations League',Region:'Europe'},
   {Competition:'FIFA World Cup',Region:'World'},
