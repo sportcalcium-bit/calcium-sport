@@ -1214,7 +1214,7 @@ function renderCalciumSport(){
       matchDateSortValue(a)-matchDateSortValue(b) ||
       String(a.MatchID||'').localeCompare(String(b.MatchID||'')));
     const body=dayMatches.length
-      ? dayMatches.map(match=>renderMatchRowFlat(match,false)).join('')
+      ? dayMatches.map(match=>renderMatchRowFlat(match,true)).join('')
       : '<div class="empty home-empty">No games.</div>';
     return `<section class="home-time-block">
       <div class="home-time-heading my-games-day-heading">
