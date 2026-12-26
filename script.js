@@ -79,6 +79,7 @@ let currentGroup = '';
 let currentRound = '';
 let selectedDateKey = '';
 let currentHomeTab = 'allGames';
+let calciumSportWeekData = null;
 let expandedStats = { topScorers:false, topAssists:false, cleanSheets:false, yellowCards:false, redCards:false };
 let myGamesDailyRefreshTimer = null;
 const $ = id => document.getElementById(id);
@@ -115,6 +116,7 @@ async function refreshMyGamesAtCutoff(checkStatus=false){
     if(selectedDateKey===myGamesLastRefreshKey) selectedDateKey=key;
     renderHomeGames();
     renderMyGames();
+    renderCalciumSport();
     renderHomeTab();
     myGamesLastRefreshKey=key;
   }catch(error){
@@ -410,14 +412,14 @@ function bindEvents(){
 
 function setLoadingState(){
   setText('competitionTitle','Loading...'); setText('competitionSubtitle','Loading competition data');
-  ['homeGamesList','myGamesList','scoreboardList','resultsList','fixturesList','standingsContainer'].forEach(id=>setHTML(id,'<div class="empty">Loading...</div>'));
+  ['homeGamesList','myGamesList','calciumSportList','scoreboardList','resultsList','fixturesList','standingsContainer'].forEach(id=>setHTML(id,'<div class="empty">Loading...</div>'));
 }
 function renderAll(){
   if(!appData) return;
   document.body.classList.toggle('is-home-page', isHomePage());
   document.body.classList.toggle('is-competition-page', !isHomePage());
   renderHeader();
-  if(isHomePage()){ renderHomeGames(); renderMyGames(); renderHomeTab(); return; }
+  if(isHomePage()){ renderHomeGames(); renderMyGames(); renderCalciumSport(); renderHomeTab(); return; }
   renderScoreboard(); renderResults(); renderFixtures(); renderStandings(); renderStats();
 }
 function isHomePage(){ return !new URLSearchParams(window.location.search).get('competition'); }
@@ -646,7 +648,7 @@ function renderDateTabs(){
   const container = $('dateTabs');
   if(!container) return;
 
-  const myGames = currentHomeTab === 'myGames';
+  const myGames = currentHomeTab === 'myGames' || currentHomeTab === 'calciumSport';
   const today = myGames ? getMyGamesSnapshotDate() : new Date();
   const thisWeekStart = getWeekStart(today);
   const lastWeekStart = addDays(thisWeekStart,-7);
@@ -709,6 +711,7 @@ function selectDateTab(key){
 
   renderHomeGames();
   renderMyGames();
+  renderCalciumSport();
   renderHomeTab();
 }
 window.selectDateTab = selectDateTab;
@@ -720,6 +723,7 @@ function pickHomeDate(value){
 
   renderHomeGames();
   renderMyGames();
+  renderCalciumSport();
   renderHomeTab();
 }
 window.pickHomeDate = pickHomeDate;
@@ -738,14 +742,14 @@ window.backToTeamGame=backToTeamGame;
 function gameTeamAction(teamName,matchId=''){
   return `onclick="openTeamFromGame(${escapeAttr(JSON.stringify(String(teamName||'')))},event,${escapeAttr(JSON.stringify(String(matchId||'')))})" aria-label="${escapeAttr('Open '+teamName+' team profile')}"`;
 }
-function renderMatchRowFlat(match,showKickoff=true){
+function renderMatchRowFlat(match,showKickoff=true,assignedPlayDay=''){
   const p = showKickoff ? formatScoreboardDateParts(match.Date,match.Time) : null;
   const score = match.Status==='FT' ? renderScoreText(match) : 'vs';
   const click = match.MatchID ? `onclick="openMatchDetail('${escapeAttr(match.MatchID)}')"` : '';
   const league = match.CompetitionLabel || match.Competition || 'Competition';
   const statusText = match.Status || 'Scheduled';
   const statusClass = statusText.trim().toUpperCase()==='FT' ? 'status-ft' : 'status-scheduled';
-  return `<article class="my-games-match" ${click}><div class="my-games-date">${p ? `<span>${escapeHTML(p.date)} - ${escapeHTML(p.time)}</span><span>${escapeHTML(league)}</span>` : `<small class="scoreboard-time-main">${escapeHTML(league)}</small>`}</div><button type="button" class="my-games-team-name home game-team-link" ${gameTeamAction(match.HomeTeam,match.MatchID||match.ID)}>${escapeHTML(match.HomeTeam)}</button><button type="button" class="my-games-logo game-team-link" ${gameTeamAction(match.HomeTeam,match.MatchID||match.ID)}>${renderTeamLogo(match.HomeLogo,match.HomeTeam)}</button><div class="my-games-score">${score}</div><button type="button" class="my-games-logo game-team-link" ${gameTeamAction(match.AwayTeam,match.MatchID||match.ID)}>${renderTeamLogo(match.AwayLogo,match.AwayTeam)}</button><button type="button" class="my-games-team-name away game-team-link" ${gameTeamAction(match.AwayTeam,match.MatchID||match.ID)}>${escapeHTML(match.AwayTeam)}</button><div class="my-games-status ${statusClass}">${escapeHTML(statusText)}</div></article>`;
+  return `<article class="my-games-match" ${click}><div class="my-games-date">${p ? `<span>${escapeHTML(p.date)} - ${escapeHTML(p.time)}</span><span>${escapeHTML(league)}</span>` : `<small class="scoreboard-time-main">${escapeHTML(league)}</small>`}${assignedPlayDay ? `<span class="calcium-sport-play-day">Play ${escapeHTML(assignedPlayDay)}</span>` : ''}</div><button type="button" class="my-games-team-name home game-team-link" ${gameTeamAction(match.HomeTeam,match.MatchID||match.ID)}>${escapeHTML(match.HomeTeam)}</button><button type="button" class="my-games-logo game-team-link" ${gameTeamAction(match.HomeTeam,match.MatchID||match.ID)}>${renderTeamLogo(match.HomeLogo,match.HomeTeam)}</button><div class="my-games-score">${score}</div><button type="button" class="my-games-logo game-team-link" ${gameTeamAction(match.AwayTeam,match.MatchID||match.ID)}>${renderTeamLogo(match.AwayLogo,match.AwayTeam)}</button><button type="button" class="my-games-team-name away game-team-link" ${gameTeamAction(match.AwayTeam,match.MatchID||match.ID)}>${escapeHTML(match.AwayTeam)}</button><div class="my-games-status ${statusClass}">${escapeHTML(statusText)}</div></article>`;
 }
 function renderHomeGames(){
   const selected = parseDateOnly(selectedDateKey) || new Date();
@@ -777,7 +781,30 @@ function renderHomeGames(){
 
   setHTML('homeGamesList', html);
 }
-function renderHomeTab(){ const allPanel=$('allGamesPanel'), myPanel=$('myGamesPanel'), jump=$('jumpSelect'); document.querySelectorAll('[data-home-tab]').forEach(b=>b.classList.toggle('active',b.dataset.homeTab===currentHomeTab)); allPanel?.classList.toggle('hidden',currentHomeTab!=='allGames'); myPanel?.classList.toggle('hidden',currentHomeTab!=='myGames'); if(isHomePage()){ if(jump) jump.value=currentHomeTab==='myGames'?'myGames':'nextUp'; renderDateTabs(); } }
+function renderHomeTab(){
+  const allPanel=$('allGamesPanel'), myPanel=$('myGamesPanel'), calciumPanel=$('calciumSportPanel'), jump=$('jumpSelect');
+  document.querySelectorAll('[data-home-tab]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.homeTab===currentHomeTab);
+    b.setAttribute('aria-selected',String(b.dataset.homeTab===currentHomeTab));
+  });
+  allPanel?.classList.toggle('hidden',currentHomeTab!=='allGames');
+  myPanel?.classList.toggle('hidden',currentHomeTab!=='myGames');
+  calciumPanel?.classList.toggle('hidden',currentHomeTab!=='calciumSport');
+  if(isHomePage()){
+    if(jump) jump.value=currentHomeTab==='myGames'?'myGames':currentHomeTab==='calciumSport'?'calciumSport':'nextUp';
+    const count=currentHomeTab==='allGames' ? getHomeGamesCount() : calciumSportWeekData?.matches.length||0;
+    setText('homeMatchCount',count);
+    renderDateTabs();
+  }
+}
+function getHomeGamesCount(){
+  const selected=parseDateOnly(selectedDateKey)||new Date();
+  const weekStart=getWeekStart(selected),weekEnd=addDays(weekStart,6);
+  return getGlobalMatches().filter(match=>{
+    const date=parseDateOnly(match.Date);
+    return date && date>=weekStart && date<=weekEnd;
+  }).length;
+}
 const WEEKDAY_NAMES_BY_JS_INDEX = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function weekdayNameFromDate(d){ return WEEKDAY_NAMES_BY_JS_INDEX[d.getDay()]; }
 
@@ -1085,6 +1112,7 @@ function renderMyGames(){
   const compareMatches = (a,b)=>compareMyGamesMatches(a,b,competitionTiers);
   const snapshotKey = dateToKey(getMyGamesSnapshotDate());
   const plan = buildMyGamesDayAssignment(weekMatches,dayDates,snapshotKey,loadMyGamesScheduleStore(),compareMatches);
+  calciumSportWeekData={weekStart,weekKey,matches:weekMatches,plan,dayDates,compareMatches};
   for(const [match,date] of plan){
     groups.get(date).push(match);
   }
@@ -1146,6 +1174,58 @@ function renderMyGames(){
       .join('');
 
   setHTML('myGamesList',html);
+}
+
+// The Calcium Sport view is a calendar over the SAME personalised plan used
+// by My Games. No alternative fixture selection, quotas or saved assignments.
+function renderCalciumSport(){
+  const data=calciumSportWeekData;
+  if(!data){
+    setHTML('calciumSportList','<div class="empty home-empty">No personal fixtures available.</div>');
+    return;
+  }
+  const {weekStart,matches,plan,dayDates}=data;
+  const played=matches.filter(isPlayedMatch).length;
+  setText('calciumSportTitle',getSeasonWeekLabel(weekStart));
+  setText('calciumSportSubtitle',getWeekRangeLabel(weekStart));
+  setText('calciumSportTotalValue',matches.length);
+  setText('calciumSportPlayedValue',played);
+  setText('calciumSportScheduledValue',matches.length-played);
+
+  const counts=new Map(Object.values(dayDates).map(date=>[date,0]));
+  for(const date of plan.values())counts.set(date,(counts.get(date)||0)+1);
+  setHTML('calciumSportAssignments',MY_GAMES_PLAY_DAYS.map(day=>{
+    const date=dayDates[day];
+    const amount=counts.get(date)||0;
+    return `<div class="calcium-sport-day-count"><span>${escapeHTML(day)}</span><strong>${amount}</strong><small>${amount===1?'game':'games'} to play</small></div>`;
+  }).join(''));
+
+  if(!matches.length){
+    setHTML('calciumSportList','<div class="empty home-empty">No selected-team matches for this week.</div>');
+    return;
+  }
+  const ordered=matches.slice().sort((a,b)=>
+    matchDateSortValue(a)-matchDateSortValue(b) ||
+    String(a.Competition||'').localeCompare(String(b.Competition||'')) ||
+    String(a.MatchID||'').localeCompare(String(b.MatchID||'')));
+  const groups=groupBy(ordered,match=>getDateKey(match.Date));
+  const html=Object.keys(groups).sort().map(key=>{
+    const date=parseDateOnly(key);
+    const label=date ? `${weekdayNameFromDate(date)} ${formatShortDateFromDate(date).replace(/\\.$/,'')}` : key;
+    const dayMatches=groups[key];
+    return `<section class="home-time-block">
+      <div class="home-time-heading my-games-day-heading">
+        <span>${escapeHTML(label)}</span>
+        <span class="my-games-day-counts"><span>${dayMatches.length} ${dayMatches.length===1?'GAME':'GAMES'}</span></span>
+      </div>
+      ${dayMatches.map(match=>{
+        const playDate=plan.get(match);
+        const playDay=playDate ? weekdayNameFromDate(parseDateOnly(playDate)) : '';
+        return renderMatchRowFlat(match,true,playDay);
+      }).join('')}
+    </section>`;
+  }).join('');
+  setHTML('calciumSportList',html);
 }
 
 function renderScoreboard(){ const matches=getFilteredMatches(); if(!matches.length){ setHTML('scoreboardList','<div class="empty">No matches found.</div>'); return; } const round=getNextUpRound(matches); if(!round){ setHTML('scoreboardList','<div class="empty">No matches found.</div>'); return; } const rows=matches.filter(m=>normaliseText(m.Round||'')===normaliseText(round)).sort((a,b)=>matchDateSortValue(a)-matchDateSortValue(b)); const scheduled=rows.some(m=>m.Status!=='FT'); setHTML('scoreboardList',`${scheduled?'':'<div class="season-complete-note">Season completed. Showing the last round played.</div>'}<section class="round-block"><div class="round-heading">${escapeHTML(formatRoundLabel(round))}</div>${rows.map(renderScoreboardRow).join('')}</section>`); }
@@ -3094,7 +3174,7 @@ async function goHomePage(){
 }
 window.goHomePage=goHomePage;
 function resetFilters(){ currentSearch=''; currentGroup=''; currentRound=''; if($('searchInput')) $('searchInput').value=''; if($('groupFilter')) $('groupFilter').value=''; if($('roundFilter')) $('roundFilter').value=''; }
-function jumpToSection(section){ if(section==='myGames'&&isHomePage()){ currentHomeTab='myGames'; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
+function jumpToSection(section){ if((section==='myGames'||section==='calciumSport')&&isHomePage()){ currentHomeTab=section; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
 function setActiveTab(view){ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view)); }
 function updateUrlCompetition(slug){ const url=new URL(window.location.href); if(!slug||slug==='home') url.searchParams.delete('competition'); else url.searchParams.set('competition',slug); window.history.replaceState({},'',url.toString()); }
 function getCompetitionCategoryKey(comp){ const region=normaliseRegion(comp.Region); if(['england','italy','spain','germany','france','europe','world'].includes(region)) return region; if(['national teams','national-teams','international','africa','south america','north america','asia'].includes(region)) return 'national-teams'; const c=String(comp.Competition||comp.CompetitionLabel||comp['Competition Name']||'').toLowerCase(); if(c.includes('premier league')||c.includes('fa cup')||c.includes('carabao')||c.includes('community shield'))return'england'; if(c.includes('serie a')||c.includes('coppa')||c.includes('supercoppa'))return'italy'; if(c.includes('la liga')||c.includes('copa del rey')||c.includes('supercopa'))return'spain'; if(c.includes('bundesliga')||c.includes('dfb')||c.includes('dfl'))return'germany'; if(c.includes('ligue 1')||c.includes('trophee')||c.includes('trophée')||c.includes('coupe de france'))return'france'; if(c.includes('champions league')||c.includes('europa league')||c.includes('conference league')||c.includes('uefa super cup'))return'europe'; if(c.includes('world cup')||c.includes('afcon')||c.includes('euro')||c.includes('copa america'))return'national-teams'; return'world'; }
