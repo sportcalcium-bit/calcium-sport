@@ -1211,7 +1211,7 @@ function renderCalciumSport(){
   const groups=groupBy(ordered,match=>getDateKey(match.Date));
   const html=Object.keys(groups).sort().map(key=>{
     const date=parseDateOnly(key);
-    const label=date ? `${weekdayNameFromDate(date)} ${formatShortDateFromDate(date).replace(/\\.$/,'')}` : key;
+    const label=date ? `${weekdayNameFromDate(date)} ${formatShortDateFromDate(date).replace(/\.$/,'')}` : key;
     const dayMatches=groups[key];
     return `<section class="home-time-block">
       <div class="home-time-heading my-games-day-heading">
