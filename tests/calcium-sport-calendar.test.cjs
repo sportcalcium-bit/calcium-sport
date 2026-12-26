@@ -41,7 +41,7 @@ const source=values.calciumSportList;
 const headings=[...source.matchAll(/home-time-heading my-games-day-heading[\\s\\S]*?<span>([^<]+)<\\/span>/g)].map(x=>x[1]);
 assert.deepEqual(headings,['Monday 28.12','Tuesday 29.12','Wednesday 30.12','Thursday 31.12','Friday 01.01','Sunday 03.01']);
 assert.ok(source.indexOf('Monday 28.12')<source.indexOf('Sunday 03.01'));
-assert.ok(source.indexOf('Arsenal')<source.indexOf('Chelsea'),'Fixtures must follow their assigned play days, not their actual kickoff dates');
+assert.ok(source.indexOf('Chelsea')<source.indexOf('Arsenal'),'Calcium Sport assignments must follow real kickoff chronology');
 assert.doesNotMatch(source,/calcium-sport-play-day/);
 assert.match(source,/29\\.12 - 18:00/);
 assert.match(source,/30\\.12 - 12:30/);
@@ -58,4 +58,29 @@ const before=run('JSON.stringify([...calciumSportWeekData.plan].map(([m,day])=>[
 run('renderCalciumSport()');
 assert.equal(run('JSON.stringify([...calciumSportWeekData.plan].map(([m,day])=>[m.MatchID,day]))'),before,'Calendar must not reassign games');
 assert.ok(values.myGamesList.includes('No games.')&&values.myGamesList.includes('Chelsea'),'Original My Games still renders');
+
+// A cup-first My Games plan can put Jan 9-10 ahead of Jan 5-6.
+// Calcium Sport must use the same daily slot counts in kickoff order.
+run(`
+var chronologyMatches=[
+  {MatchID:'cup-9',Competition:'FA Cup',Date:'2027-01-09',Time:'17:30',Status:'Scheduled'},
+  {MatchID:'cup-10',Competition:'FA Cup',Date:'2027-01-10',Time:'15:00',Status:'Scheduled'},
+  {MatchID:'league-5',Competition:'Serie A',Date:'2027-01-05',Time:'19:45',Status:'Scheduled'},
+  {MatchID:'league-6',Competition:'Serie A',Date:'2027-01-06',Time:'11:30',Status:'Scheduled'}
+];
+var originalCupPlan=new Map([
+  [chronologyMatches[0],'2027-01-04'],
+  [chronologyMatches[1],'2027-01-05'],
+  [chronologyMatches[2],'2027-01-06'],
+  [chronologyMatches[3],'2027-01-07']
+]);
+var calciumPlan=getCalciumSportChronologicalPlan(chronologyMatches,originalCupPlan);
+`);
+assert.equal(run('chronologyMatches[2] && calciumPlan.get(chronologyMatches[2])'),'2027-01-04');
+assert.equal(run('calciumPlan.get(chronologyMatches[3])'),'2027-01-05');
+assert.equal(run('calciumPlan.get(chronologyMatches[0])'),'2027-01-06');
+assert.equal(run('calciumPlan.get(chronologyMatches[1])'),'2027-01-07');
+assert.equal(run('originalCupPlan.get(chronologyMatches[0])'),'2027-01-04');
+assert.equal(run('originalCupPlan.get(chronologyMatches[2])'),'2027-01-06');
+
 console.log('Calcium Sport chronological fixture and shared assignment tests passed');
