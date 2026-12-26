@@ -41,7 +41,7 @@ const source=values.calciumSportList;
 const headings=[...source.matchAll(/home-time-heading my-games-day-heading[\\s\\S]*?<span>([^<]+)<\\/span>/g)].map(x=>x[1]);
 assert.deepEqual(headings,['Monday 28.12','Tuesday 29.12','Wednesday 30.12','Thursday 31.12','Friday 01.01','Saturday 02.01','Sunday 03.01']);
 assert.ok(source.indexOf('Monday 28.12')<source.indexOf('Sunday 03.01'));
-assert.ok(source.indexOf('Chelsea')<source.indexOf('Arsenal'),'Fixtures within assigned day should follow kickoff');
+assert.ok(source.indexOf('Arsenal')<source.indexOf('Chelsea'),'Fixtures must follow their assigned play days, not their actual kickoff dates');
 assert.doesNotMatch(source,/calcium-sport-play-day|29\\.12 - 18:00|30\\.12 - 12:30/);
 assert.equal(run('calciumSportWeekData.matches.length'),4);
 assert.equal(run('calciumSportWeekData.plan.size'),4);
