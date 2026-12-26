@@ -1192,37 +1192,38 @@ function renderCalciumSport(){
   setText('calciumSportPlayedValue',played);
   setText('calciumSportScheduledValue',matches.length-played);
 
-  const counts=new Map(Object.values(dayDates).map(date=>[date,0]));
-  for(const date of plan.values())counts.set(date,(counts.get(date)||0)+1);
-  setHTML('calciumSportAssignments',MY_GAMES_PLAY_DAYS.map(day=>{
-    const date=dayDates[day];
-    const amount=counts.get(date)||0;
+  // Reuse My Games' existing assignment plan; Monday-Sunday is the
+  // display calendar, not a replacement for the six-day allocation policy.
+  const calendarDays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const groups=new Map(calendarDays.map((day,index)=>[
+    dateToKey(addDays(weekStart,index)),[]
+  ]));
+  for(const [match,date] of plan){
+    if(groups.has(date)) groups.get(date).push(match);
+  }
+
+  setHTML('calciumSportAssignments',calendarDays.map((day,index)=>{
+    const date=dateToKey(addDays(weekStart,index));
+    const amount=groups.get(date)?.length||0;
     return `<div class="calcium-sport-day-count"><span>${escapeHTML(day)}</span><strong>${amount}</strong><small>${amount===1?'game':'games'} to play</small></div>`;
   }).join(''));
 
-  if(!matches.length){
-    setHTML('calciumSportList','<div class="empty home-empty">No selected-team matches for this week.</div>');
-    return;
-  }
-  const ordered=matches.slice().sort((a,b)=>
-    matchDateSortValue(a)-matchDateSortValue(b) ||
-    String(a.Competition||'').localeCompare(String(b.Competition||'')) ||
-    String(a.MatchID||'').localeCompare(String(b.MatchID||'')));
-  const groups=groupBy(ordered,match=>getDateKey(match.Date));
-  const html=Object.keys(groups).sort().map(key=>{
+  const html=[...groups].map(([key,dayMatches])=>{
     const date=parseDateOnly(key);
-    const label=date ? `${weekdayNameFromDate(date)} ${formatShortDateFromDate(date).replace(/\.$/,'')}` : key;
-    const dayMatches=groups[key];
+    const label=`${weekdayNameFromDate(date)} ${formatShortDateFromDate(date).replace(/\.$/,'')}`;
+    // Keep each play day in real kickoff order, irrespective of competition.
+    dayMatches.sort((a,b)=>
+      matchDateSortValue(a)-matchDateSortValue(b) ||
+      String(a.MatchID||'').localeCompare(String(b.MatchID||'')));
+    const body=dayMatches.length
+      ? dayMatches.map(match=>renderMatchRowFlat(match,false)).join('')
+      : '<div class="empty home-empty">No games.</div>';
     return `<section class="home-time-block">
       <div class="home-time-heading my-games-day-heading">
         <span>${escapeHTML(label)}</span>
         <span class="my-games-day-counts"><span>${dayMatches.length} ${dayMatches.length===1?'GAME':'GAMES'}</span></span>
       </div>
-      ${dayMatches.map(match=>{
-        const playDate=plan.get(match);
-        const playDay=playDate ? weekdayNameFromDate(parseDateOnly(playDate)) : '';
-        return renderMatchRowFlat(match,true,playDay);
-      }).join('')}
+      ${body}
     </section>`;
   }).join('');
   setHTML('calciumSportList',html);
