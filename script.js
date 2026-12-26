@@ -1176,8 +1176,30 @@ function renderMyGames(){
   setHTML('myGamesList',html);
 }
 
-// The Calcium Sport view is a calendar over the SAME personalised plan used
-// by My Games. No alternative fixture selection, quotas or saved assignments.
+// Calcium Sport uses the same fixtures and daily workload as My Games, but
+// plays them in real kickoff order. Its display-only assignment never changes
+// the saved My Games competition-priority plan.
+function getCalciumSportChronologicalPlan(matches,originalPlan){
+  const chronological=new Map();
+  const availableSlots=[];
+  const unplayed=[];
+  for(const [match,playDate] of originalPlan){
+    if(isPlayedMatch(match)){
+      chronological.set(match,playDate);
+    }else{
+      availableSlots.push(playDate);
+      unplayed.push(match);
+    }
+  }
+  availableSlots.sort();
+  unplayed.sort((a,b)=>
+    matchDateSortValue(a)-matchDateSortValue(b) ||
+    String(a.MatchID||'').localeCompare(String(b.MatchID||'')));
+  unplayed.forEach((match,index)=>chronological.set(match,availableSlots[index]));
+  return chronological;
+}
+
+// The Calcium Sport calendar never changes My Games or its saved assignments.
 function renderCalciumSport(){
   const data=calciumSportWeekData;
   if(!data){
@@ -1196,7 +1218,8 @@ function renderCalciumSport(){
   // Use the same dates and assignment plan as My Games.
   const calendarDays=MY_GAMES_PLAY_DAYS;
   const groups=new Map(calendarDays.map(day=>[dayDates[day],[]]));
-  for(const [match,date] of plan){
+  const chronologicalPlan=getCalciumSportChronologicalPlan(matches,plan);
+  for(const [match,date] of chronologicalPlan){
     if(groups.has(date)) groups.get(date).push(match);
   }
 
