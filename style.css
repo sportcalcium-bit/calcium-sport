@@ -1544,3 +1544,24 @@
   .lineup-editing .lineup-pitch .lineup-player>span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:12px}
   .lineup-editing .lineup-pitch-row{gap:4px}
 }
+
+
+/* Calcium Sport: chronological favourites, shared personal play-day assignments */
+.home-switch-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home-switch-tabs button{min-width:0}
+.calcium-sport-assignments{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line);background:#03232b}
+.calcium-sport-day-count{padding:13px 8px;display:grid;justify-items:center;gap:3px;text-align:center;border-right:1px solid var(--line)}
+.calcium-sport-day-count:last-child{border-right:0}
+.calcium-sport-day-count span{font-size:11px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.calcium-sport-day-count strong{font-size:23px;color:var(--text);line-height:1.1}
+.calcium-sport-day-count small{font-size:10px;color:var(--muted)}
+.calcium-sport-calendar-caption{padding:12px 25px;color:var(--muted);font-size:12px;font-weight:800;border-bottom:1px solid var(--line)}
+.calcium-sport-panel .my-games-date .calcium-sport-play-day{display:inline!important;margin-top:5px;width:fit-content;padding:4px 7px;border-radius:6px;background:rgba(35,181,192,.16);color:#94eef2;font-size:10px;font-weight:900;white-space:normal;line-height:1.2}
+@media(max-width:700px){
+  .home-switch-tabs button{padding:13px 6px;font-size:10px;letter-spacing:0}
+  .calcium-sport-assignments{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .calcium-sport-day-count:nth-child(3){border-right:0}
+  .calcium-sport-day-count:nth-child(n+4){border-top:1px solid var(--line)}
+  .calcium-sport-calendar-caption{padding:10px 14px}
+  .calcium-sport-panel .my-games-date .calcium-sport-play-day{font-size:9px;padding:3px 5px}
+}
