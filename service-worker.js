@@ -1,10 +1,10 @@
-const CACHE_NAME = "calcium-sport-weekly-planner-7123";
+const CACHE_NAME = "calcium-sport-calendar-7124";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./logo-fallbacks.js?v=3",
-  "./script.js?v=7123",
+  "./script.js?v=7124",
   "./lineup-editor.js",
   "./manifest.webmanifest",
   "./calcium-logo.jpeg"
