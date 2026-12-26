@@ -1192,18 +1192,16 @@ function renderCalciumSport(){
   setText('calciumSportPlayedValue',played);
   setText('calciumSportScheduledValue',matches.length-played);
 
-  // Reuse My Games' existing assignment plan; Monday-Sunday is the
-  // display calendar, not a replacement for the six-day allocation policy.
-  const calendarDays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-  const groups=new Map(calendarDays.map((day,index)=>[
-    dateToKey(addDays(weekStart,index)),[]
-  ]));
+  // Display only the six existing personal play days; Saturday is never scheduled.
+  // Use the same dates and assignment plan as My Games.
+  const calendarDays=MY_GAMES_PLAY_DAYS;
+  const groups=new Map(calendarDays.map(day=>[dayDates[day],[]]));
   for(const [match,date] of plan){
     if(groups.has(date)) groups.get(date).push(match);
   }
 
-  setHTML('calciumSportAssignments',calendarDays.map((day,index)=>{
-    const date=dateToKey(addDays(weekStart,index));
+  setHTML('calciumSportAssignments',calendarDays.map(day=>{
+    const date=dayDates[day];
     const amount=groups.get(date)?.length||0;
     return `<div class="calcium-sport-day-count"><span>${escapeHTML(day)}</span><strong>${amount}</strong><small>${amount===1?'game':'games'} to play</small></div>`;
   }).join(''));
