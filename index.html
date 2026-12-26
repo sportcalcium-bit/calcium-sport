@@ -108,6 +108,7 @@
       <div class="home-switch-tabs" role="tablist" aria-label="Home game tabs">
         <button type="button" class="active" data-home-tab="allGames">Matches of the week</button>
         <button type="button" data-home-tab="myGames">My Games</button>
+        <button type="button" data-home-tab="calciumSport">Calcium Sport</button>
       </div>
 
 
@@ -144,6 +145,33 @@
         </div>
         <div id="myGamesList"><div class="empty">Loading my games...</div></div>
       </section>
+      <section id="calciumSportPanel" class="my-games-panel calcium-sport-panel hidden">
+        <div class="my-games-header">
+          <div>
+            <div class="eyebrow">Personal fixture calendar</div>
+            <h2 id="calciumSportTitle">Calcium Sport</h2>
+            <p id="calciumSportSubtitle">Your teams by real match date, with assigned play days.</p>
+          </div>
+          <div class="my-games-stats">
+            <div class="my-games-stat is-total">
+              <span id="calciumSportTotalValue" class="my-games-stat-value">0</span>
+              <span class="my-games-stat-label">Total Games</span>
+            </div>
+            <div class="my-games-stat is-played">
+              <span id="calciumSportPlayedValue" class="my-games-stat-value">0</span>
+              <span class="my-games-stat-label">Played</span>
+            </div>
+            <div class="my-games-stat is-scheduled">
+              <span id="calciumSportScheduledValue" class="my-games-stat-value">0</span>
+              <span class="my-games-stat-label">Scheduled</span>
+            </div>
+          </div>
+        </div>
+        <div id="calciumSportAssignments" class="calcium-sport-assignments" aria-label="Personal games assigned per play day"></div>
+        <div class="calcium-sport-calendar-caption">Actual kickoff dates · In chronological order · Play days shown per match</div>
+        <div id="calciumSportList"><div class="empty">Loading Calcium Sport fixtures...</div></div>
+      </section>
+
     </section>
 
 
