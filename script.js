@@ -776,7 +776,13 @@ function renderHomeGames(){
     const dayMatches = dayGroups[dayKey].sort((a,b)=>matchDateSortValue(a)-matchDateSortValue(b) || compareCompetitionPriority(a,b));
     const dayDate = parseDateOnly(dayKey);
     const dayLabel = dayDate ? `${weekdayNameFromDate(dayDate)} ${formatShortDateFromDate(dayDate).replace(/\.$/,'')}` : dayKey;
-    return `<section class="home-time-block"><div class="home-time-heading">${escapeHTML(dayLabel)}</div>${dayMatches.map(match=>renderMatchRowFlat(match)).join('')}</section>`;
+    return `<section class="home-time-block">
+      <div class="home-time-heading my-games-day-heading">
+        <span>${escapeHTML(dayLabel)}</span>
+        <span class="my-games-day-counts"><span>${dayMatches.length} ${dayMatches.length===1?'GAME':'GAMES'}</span></span>
+      </div>
+      ${dayMatches.map(match=>renderMatchRowFlat(match)).join('')}
+    </section>`;
   }).join('');
 
   setHTML('homeGamesList', html);
