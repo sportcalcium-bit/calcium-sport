@@ -576,7 +576,7 @@ function mergeStatsTables(tables){
 
   return Array.from(merged.values());
 }
-function loadGoogleVisualizationTable(sheetId,sheetName){
+function loadGoogleVisualizationTable(sheetId,sheetName,range=''){
   return new Promise((resolve,reject)=>{
     const callback=`calciumStandings_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const script=document.createElement('script');
@@ -589,7 +589,7 @@ function loadGoogleVisualizationTable(sheetId,sheetName){
     };
     script.onerror=()=>{ cleanup(); reject(new Error('Could not load the Standings sheet.')); };
     const base=`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq`;
-    script.src=`${base}?tqx=responseHandler:${encodeURIComponent(callback)}&sheet=${encodeURIComponent(sheetName)}&headers=1&v=${Date.now()}`;
+    script.src=`${base}?tqx=responseHandler:${encodeURIComponent(callback)}&sheet=${encodeURIComponent(sheetName)}&headers=${range?'0&range='+encodeURIComponent(range):1}&v=${Date.now()}`;
     document.head.appendChild(script);
   });
 }
@@ -793,10 +793,18 @@ function renderHomeTab(){
     b.classList.toggle('active',b.dataset.homeTab===currentHomeTab);
     b.setAttribute('aria-selected',String(b.dataset.homeTab===currentHomeTab));
   });
+  const europe=currentHomeTab==='europe';
+  $('europePanel')?.classList.toggle('hidden',!europe);
+  $('dateTabs')?.classList.toggle('hidden',europe);
+  $('homeMatchCount')?.classList.toggle('hidden',europe);
+  if(europe){
+    if(jump) jump.value='europe';
+    loadEurope();
+  }
   allPanel?.classList.toggle('hidden',currentHomeTab!=='allGames');
   myPanel?.classList.toggle('hidden',currentHomeTab!=='myGames');
   calciumPanel?.classList.toggle('hidden',currentHomeTab!=='calciumSport');
-  if(isHomePage()){
+  if(isHomePage()&&!europe){
     if(jump) jump.value=currentHomeTab==='myGames'?'myGames':currentHomeTab==='calciumSport'?'calciumSport':'nextUp';
     const count=currentHomeTab==='allGames' ? getHomeGamesCount() : calciumSportWeekData?.matches.length||0;
     setText('homeMatchCount',count);
@@ -3202,7 +3210,7 @@ async function goHomePage(){
 }
 window.goHomePage=goHomePage;
 function resetFilters(){ currentSearch=''; currentGroup=''; currentRound=''; if($('searchInput')) $('searchInput').value=''; if($('groupFilter')) $('groupFilter').value=''; if($('roundFilter')) $('roundFilter').value=''; }
-function jumpToSection(section){ if((section==='myGames'||section==='calciumSport')&&isHomePage()){ currentHomeTab=section; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
+function jumpToSection(section){ if((section==='europe'||section==='myGames'||section==='calciumSport')&&isHomePage()){ currentHomeTab=section; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
 function setActiveTab(view){ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view)); }
 function updateUrlCompetition(slug){ const url=new URL(window.location.href); if(!slug||slug==='home') url.searchParams.delete('competition'); else url.searchParams.set('competition',slug); window.history.replaceState({},'',url.toString()); }
 function getCompetitionCategoryKey(comp){ const region=normaliseRegion(comp.Region); if(['england','italy','spain','germany','france','europe','world'].includes(region)) return region; if(['national teams','national-teams','international','africa','south america','north america','asia'].includes(region)) return 'national-teams'; const c=String(comp.Competition||comp.CompetitionLabel||comp['Competition Name']||'').toLowerCase(); if(c.includes('premier league')||c.includes('fa cup')||c.includes('carabao')||c.includes('community shield'))return'england'; if(c.includes('serie a')||c.includes('coppa')||c.includes('supercoppa'))return'italy'; if(c.includes('la liga')||c.includes('copa del rey')||c.includes('supercopa'))return'spain'; if(c.includes('bundesliga')||c.includes('dfb')||c.includes('dfl'))return'germany'; if(c.includes('ligue 1')||c.includes('trophee')||c.includes('trophée')||c.includes('coupe de france'))return'france'; if(c.includes('champions league')||c.includes('europa league')||c.includes('conference league')||c.includes('uefa super cup'))return'europe'; if(c.includes('world cup')||c.includes('afcon')||c.includes('euro')||c.includes('copa america'))return'national-teams'; return'world'; }
@@ -3967,4 +3975,80 @@ function renderTeamMatchResult(match,teamName){
   const diff=(Number(home)-Number(away))*(sameTeam(teamName,match.HomeTeam)?1:-1);
   const [label,kind,title]=diff>0?['W','win','Win']:diff<0?['L','loss','Loss']:['D','draw','Draw'];
   return `<span class="player-result-badge team-result-badge ${kind}" aria-label="${title}" title="${title}">${label}</span>`;
+}
+
+// European part of Standings 2026-27, ending with Finland.
+function europeanTables(table){
+  const leagues=[];
+  let league;
+  for(const row of table.rows){
+    const [pos,name,pts,p,w,d,l,gf,ga,gd,route]=row.c.map(cell=>cell?.v??'');
+    if(!pos && String(name).includes(' · ')){
+      if(name.startsWith('Argentina · ')) break;
+      league={name,clubs:[]};
+      leagues.push(league);
+    }else if(league && Number(pos)>0 && name){
+      league.clubs.push({pos,name,stats:[p,gd,pts,w,d,l,gf,ga],route});
+    }
+  }
+  return leagues.filter(item=>item.clubs.length);
+}
+
+let europeLoadedAt=0, europePending=false;
+async function loadEurope(){
+  const output=$('euroTable'), select=$('euroLeague'), search=$('euroSearch');
+  if(!output || europePending || Date.now()-europeLoadedAt<120000) return;
+  europePending=true;
+  output.innerHTML='<div class="empty">Loading standings…</div>';
+  try{
+    const leagues=europeanTables(await loadGoogleVisualizationTable(HUB_SPREADSHEET_ID,'Standings 2026-27','A3:K468'));
+    if(!leagues.length) throw Error('Empty league list');
+    function show(){
+      const league=leagues[select.value];
+      if(!league){
+        output.innerHTML='<div class="empty">No matching leagues or clubs.</div>';
+        return;
+      }
+      const query=normaliseTeamName(search.value.trim());
+      const rows=league.clubs.map(({pos,name,stats,route})=>{
+        const color=/^U(CL|EL|ECL)/.test(route)?route.split(' ')[0].toLowerCase():
+          route.includes('play-off')?'playout':route==='Promotion'?'qualified':route==='Relegation'?'relegation':'neutral';
+        const hit=query && normaliseTeamName(name).includes(query);
+        return `<tr class="${hit?'euro-hit':''}"><td><span class="rank-badge rank-${color}">${pos}</span></td>
+          <th scope="row"><div class="team-cell">${renderTeamLogo(findTeamLogo(name),name)}<div>${escapeHTML(name)}
+          ${route?'<small>'+escapeHTML(route)+'</small>':''}</div></div></th>
+          ${stats.map(v=>'<td>'+escapeHTML(v===''?'–':v)+'</td>').join('')}</tr>`;
+      }).join('');
+      output.innerHTML=`<div class="euro-bar"><strong>${escapeHTML(league.name)}</strong>
+        <button type="button" aria-expanded="false">Full stats</button></div>
+        <div class="standings-table-wrap"><table class="standings-table" aria-label="${escapeAttr(league.name)}">
+        <thead><tr>${['#','Club','P','GD','Pts','W','D','L','GF','GA'].map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
+      output.querySelector('button').onclick=function(){
+        const full=output.classList.toggle('euro-full');
+        this.textContent=full?'Compact':'Full stats';
+        this.setAttribute('aria-expanded',String(full));
+      };
+      output.classList.remove('euro-full');
+    }
+    function filter(){
+      const previous=select.value, query=normaliseTeamName(search.value.trim());
+      select.replaceChildren();
+      leagues.forEach(({name,clubs},index)=>{
+        if(!query || [name,...clubs.map(c=>c.name)].some(v=>normaliseTeamName(v).includes(query)))
+          select.add(new Option(name,index));
+      });
+      select.disabled=!select.length;
+      if([...select.options].some(o=>o.value===previous)) select.value=previous;
+      show();
+    }
+    search.oninput=filter;
+    select.onchange=show;
+    filter();
+    europeLoadedAt=Date.now();
+  }catch(error){
+    console.warn(error);
+    output.innerHTML='<div class="empty">Standings unavailable. <button type="button">Retry</button></div>';
+    output.querySelector('button').onclick=loadEurope;
+  }finally{ europePending=false; }
 }
