@@ -1723,11 +1723,18 @@ function teamLogoImage(url,teamName='Team logo'){
     || '';
   const source=stable||original;
   if(!source)return '';
-  // Prefer confirmed GitHub-hosted badges; keep the spreadsheet URL as
-  // fallback for clubs not covered by the asset library.
-  const proxy=original?'https://images.weserv.nl/?url='+encodeURIComponent(original):'';
-  const fallback=stable&&original?original:proxy;
-  return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.dataset.logoRetry&&'${escapeAttr(fallback)}'){this.dataset.logoRetry='1';this.src='${escapeAttr(fallback)}';}else if(!this.dataset.logoProxy&&'${escapeAttr(proxy)}'){this.dataset.logoProxy='1';this.src='${escapeAttr(proxy)}';}else{this.onerror=null;this.style.visibility='hidden';}">`;
+  const mirror=stable.replace(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\//,'https://cdn.jsdelivr.net/gh/$1@$2/');
+  const backup=original||stable;
+  const alternatives=[...new Set([original,mirror,'https://images.weserv.nl/?url='+encodeURIComponent(backup)])]
+    .filter(src=>src && src!==source);
+  return `<img src="${escapeAttr(source)}" alt="${escapeAttr(teamName)}" loading="lazy" referrerpolicy="no-referrer" data-crests="${escapeAttr(JSON.stringify(alternatives))}" onerror="retryTeamCrest(this)">`;
+}
+function retryTeamCrest(img){
+  const remaining=JSON.parse(img.dataset.crests);
+  if(!remaining.length){img.onerror=null;img.style.visibility='hidden';return;}
+  const next=remaining.shift();
+  img.dataset.crests=JSON.stringify(remaining);
+  img.src=next;
 }
 function renderTeamLogo(url,teamName){
   const hasSource=!!(url||window.CALCIUM_LOGO_FALLBACKS?.[String(teamName||'').trim()]||window.CALCIUM_LOGO_KEYS?.get(normaliseTeamName(teamName)));
