@@ -78,7 +78,7 @@ let currentSearch = '';
 let currentGroup = '';
 let currentRound = '';
 let selectedDateKey = '';
-let currentHomeTab = 'allGames';
+let currentHomeTab = !currentCompetition && new URLSearchParams(window.location.search).get('section')==='rest-of-europe' ? 'europe' : 'allGames';
 let calciumSportWeekData = null;
 let expandedStats = { topScorers:false, topAssists:false, cleanSheets:false, yellowCards:false, redCards:false };
 let myGamesDailyRefreshTimer = null;
@@ -98,6 +98,10 @@ document.addEventListener('DOMContentLoaded', init);
 async function init(){
   setLoadingState();
   bindEvents();
+  if(currentHomeTab==='europe'){
+    document.body.classList.add('is-home-page');
+    renderHomeTab();
+  }
   try{
     await loadCompetition(currentCompetition);
     scheduleMyGamesDailyRefresh();
@@ -188,6 +192,7 @@ async function loadCompetition(competitionParam){
   const hubData = hubDataCache;
 
   teamLogoLookup = buildTeamLogoLookup((hubData && hubData.logos) || []);
+  if(currentHomeTab==='europe') $('euroLeague')?.onchange?.();
 
 if(!playersMasterCache){
   const playersMasterResponse = await fetch(
@@ -794,6 +799,7 @@ function renderHomeTab(){
     b.setAttribute('aria-selected',String(b.dataset.homeTab===currentHomeTab));
   });
   const europe=currentHomeTab==='europe';
+  document.body.classList.toggle('rest-europe-view',europe);
   $('europePanel')?.classList.toggle('hidden',!europe);
   $('dateTabs')?.classList.toggle('hidden',europe);
   $('homeMatchCount')?.classList.toggle('hidden',europe);
@@ -1273,6 +1279,7 @@ let standingsCompactView=true;
 
 function toggleStandingsView(){
   standingsCompactView=!standingsCompactView;
+  if(currentHomeTab==='europe' && isHomePage()) return $('euroLeague').onchange?.();
   renderStandings();
 }
 
@@ -1308,11 +1315,15 @@ function renderStandings(){
 
   const groups=groupBy(standings,getStandingGroupKey);
 
+  renderStandingGroups(groups,'standingsContainer',false);
+}
+
+function renderStandingGroups(groups,target,fromSheet){
   const orderedGroups=Object.keys(groups).sort((a,b)=>
     a.localeCompare(b,undefined,{numeric:true})
   );
 
-  const isGroupStage=isGroupStageCompetition();
+  const isGroupStage=!fromSheet && isGroupStageCompetition();
 
   const viewToggle=`
     <div class="standings-view-controls">
@@ -1334,12 +1345,12 @@ function renderStandings(){
 
   const compactGroups=orderedGroups.map(groupName=>{
 
-    const rows=[...groups[groupName]].sort(compareStandingRows);
+    const rows=fromSheet ? groups[groupName] : [...groups[groupName]].sort(compareStandingRows);
     const showGroupName=orderedGroups.length>1;
 
     const compactRows=rows.map((team,i)=>{
 
-      const zone=getRankClass(
+      const zone=fromSheet ? team.zone : getRankClass(
         i,
         rows.length,
         isGroupStage,
@@ -1390,8 +1401,8 @@ function renderStandings(){
   }).join('');
 
   setHTML(
-    'standingsContainer',
-    viewToggle + '<div class="compact-standings-groups">' + compactGroups + '</div>'
+    target,
+    viewToggle + '<div class="compact-standings-groups">' + compactGroups + '</div>' + (fromSheet ? routeLegend(groups[orderedGroups[0]]) : '')
   );
 
   return;
@@ -1403,8 +1414,8 @@ function renderStandings(){
 
   const detailedTables=orderedGroups.map(groupName=>{
 
-    const rows=[...groups[groupName]].sort(compareStandingRows);
-    const legend=getCompetitionLegend(isGroupStage);
+    const rows=fromSheet ? groups[groupName] : [...groups[groupName]].sort(compareStandingRows);
+    const legend=fromSheet ? routeLegend(rows) : getCompetitionLegend(isGroupStage);
 
     return `
       <section class="table-card">
@@ -1437,7 +1448,7 @@ function renderStandings(){
 
               ${rows.map((team,i)=>{
 
-                const zone=getRankClass(
+                const zone=fromSheet ? team.zone : getRankClass(
                   i,
                   rows.length,
                   isGroupStage,
@@ -1492,7 +1503,7 @@ function renderStandings(){
   }).join('');
 
   setHTML(
-    'standingsContainer',
+    target,
     `${viewToggle}${detailedTables}`
   );
 }
@@ -3084,8 +3095,9 @@ function renderCompetitionCategoryNav(){
   const nav = $('competitionCategoryNav');
   if(!nav || !appData?.competitions) return;
 
+  const restEurope=isHomePage() && currentHomeTab==='europe';
   const home = `
-    <div class="competition-category ${isHomePage()?'is-active':''}">
+    <div class="competition-category ${isHomePage()&&!restEurope?'is-active':''}">
       <button type="button" class="category-button" onclick="goHomePage()">
         <span class="category-icon">🏠</span>
         <span class="category-name">Home</span>
@@ -3096,7 +3108,7 @@ function renderCompetitionCategoryNav(){
   const categories = getCompetitionCategories().map(cat => {
     const comps = getUniqueCompetitionsForCategory(cat.key);
 
-    const active =
+    const active = (restEurope && cat.key==='europe') ||
       !isHomePage() &&
       comps.some(c =>
         normaliseCompetitionName(c['Competition Name']) ===
@@ -3148,6 +3160,7 @@ function renderCompetitionCategoryNav(){
             <strong>${escapeHTML(cat.label)}</strong>
           </div>
           ${items}
+          ${cat.key==='europe' ? `<a class="category-menu-item rest-europe-link" href="?section=rest-of-europe"><span>Rest of Europe</span><span aria-hidden="true">›</span></a>` : ''}
         </div>
       </div>
     `;
@@ -3210,9 +3223,16 @@ async function goHomePage(){
 }
 window.goHomePage=goHomePage;
 function resetFilters(){ currentSearch=''; currentGroup=''; currentRound=''; if($('searchInput')) $('searchInput').value=''; if($('groupFilter')) $('groupFilter').value=''; if($('roundFilter')) $('roundFilter').value=''; }
-function jumpToSection(section){ if((section==='europe'||section==='myGames'||section==='calciumSport')&&isHomePage()){ currentHomeTab=section; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
+function jumpToSection(section){
+  if(section==='europe'){ location.assign('?section=rest-of-europe'); return; }
+  if(currentHomeTab==='europe'){ updateUrlCompetition(''); renderCompetitionCategoryNav(); }
+  if((section==='myGames'||section==='calciumSport')&&isHomePage()){ currentHomeTab=section; renderHomeTab(); $('homeSection')?.scrollIntoView({behavior:'smooth',block:'start'}); return; } if(isHomePage()){ currentHomeTab='allGames'; renderHomeTab(); window.scrollTo({top:0,behavior:'smooth'}); return; } const map={home:'homeSection',nextUp:'nextUpSection',myGames:'homeSection',results:'resultsSection',fixtures:'fixturesSection',standings:'standingsSection',stats:'statsSection'}; $(map[section]||section)?.scrollIntoView({behavior:'smooth',block:'start'}); }
 function setActiveTab(view){ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view)); }
-function updateUrlCompetition(slug){ const url=new URL(window.location.href); if(!slug||slug==='home') url.searchParams.delete('competition'); else url.searchParams.set('competition',slug); window.history.replaceState({},'',url.toString()); }
+function updateUrlCompetition(slug){ const url=new URL(window.location.href);
+  if(currentHomeTab==='europe') currentHomeTab='allGames';
+  document.body.classList.remove('rest-europe-view');
+  url.searchParams.delete('section');
+  if(!slug||slug==='home') url.searchParams.delete('competition'); else url.searchParams.set('competition',slug); window.history.replaceState({},'',url.toString()); }
 function getCompetitionCategoryKey(comp){ const region=normaliseRegion(comp.Region); if(['england','italy','spain','germany','france','europe','world'].includes(region)) return region; if(['national teams','national-teams','international','africa','south america','north america','asia'].includes(region)) return 'national-teams'; const c=String(comp.Competition||comp.CompetitionLabel||comp['Competition Name']||'').toLowerCase(); if(c.includes('premier league')||c.includes('fa cup')||c.includes('carabao')||c.includes('community shield'))return'england'; if(c.includes('serie a')||c.includes('coppa')||c.includes('supercoppa'))return'italy'; if(c.includes('la liga')||c.includes('copa del rey')||c.includes('supercopa'))return'spain'; if(c.includes('bundesliga')||c.includes('dfb')||c.includes('dfl'))return'germany'; if(c.includes('ligue 1')||c.includes('trophee')||c.includes('trophée')||c.includes('coupe de france'))return'france'; if(c.includes('champions league')||c.includes('europa league')||c.includes('conference league')||c.includes('uefa super cup'))return'europe'; if(c.includes('world cup')||c.includes('afcon')||c.includes('euro')||c.includes('copa america'))return'national-teams'; return'world'; }
 function getCompetitionPriority(key,comp){ const n=String(comp['Competition Name']||comp.Competition||'').toLowerCase(); const map={england:['premier league','fa cup','carabao cup','community shield','championship'],italy:['serie a','coppa italia','italian super cup','supercoppa'],spain:['la liga','copa del rey','supercopa'],germany:['bundesliga','dfb-pokal','dfl-supercup'],france:['ligue 1','coupe de france','trophee des champions'],europe:['champions league','europa league','conference league','uefa super cup'],world:['world cup','club world cup','intercontinental cup'],'national-teams':['world cup','euro','nations league','afcon','copa america','asian cup','gold cup']}; const list=map[key]||[]; for(let i=0;i<list.length;i++) if(n.includes(list[i])) return i; return 999; }
 function compareHomeMatches(a,b){ return timeSortValue(normaliseKickoffTime(a.Time))-timeSortValue(normaliseKickoffTime(b.Time))||compareCompetitionPriority(a,b)||String(a.HomeTeam||'').localeCompare(String(b.HomeTeam||'')); }
@@ -3988,10 +4008,24 @@ function europeanTables(table){
       league={name,clubs:[]};
       leagues.push(league);
     }else if(league && Number(pos)>0 && name){
-      league.clubs.push({pos,name,stats:[p,gd,pts,w,d,l,gf,ga],route});
+      const zone=/^U(CL|EL|ECL)/.test(route)?route.split(' ')[0].toLowerCase():
+        route.includes('play-off')?'playout':route==='Promotion'?'qualified':route==='Relegation'?'relegation':'neutral';
+      league.clubs.push({Team:name,Points:pts,Played:p,Won:w,Drawn:d,Lost:l,GoalsFor:gf,
+        GoalsAgainst:ga,GoalDifference:gd,route,zone:'rank-'+zone});
     }
   }
   return leagues.filter(item=>item.clubs.length);
+}
+
+function routeLegend(rows){
+  const routes=new Map();
+  rows.forEach(({route,zone},i)=>{
+    if(!route) return;
+    if(!routes.has(route)) routes.set(route,{zone,positions:[]});
+    routes.get(route).positions.push(i+1);
+  });
+  return '<div class="qualification-note">'+Array.from(routes,([route,{zone,positions}])=>
+    `<span class="note-dot ${zone.slice(5)}"></span> ${positions.join(', ')} · ${escapeHTML(route)}`).join('')+'</div>';
 }
 
 let europeLoadedAt=0, europePending=false;
@@ -4009,33 +4043,17 @@ async function loadEurope(){
         output.innerHTML='<div class="empty">No matching leagues or clubs.</div>';
         return;
       }
+      renderStandingGroups({[league.name]:league.clubs},'euroTable',true);
       const query=normaliseTeamName(search.value.trim());
-      const rows=league.clubs.map(({pos,name,stats,route})=>{
-        const color=/^U(CL|EL|ECL)/.test(route)?route.split(' ')[0].toLowerCase():
-          route.includes('play-off')?'playout':route==='Promotion'?'qualified':route==='Relegation'?'relegation':'neutral';
-        const hit=query && normaliseTeamName(name).includes(query);
-        return `<tr class="${hit?'euro-hit':''}"><td><span class="rank-badge rank-${color}">${pos}</span></td>
-          <th scope="row"><div class="team-cell">${renderTeamLogo(findTeamLogo(name),name)}<div>${escapeHTML(name)}
-          ${route?'<small>'+escapeHTML(route)+'</small>':''}</div></div></th>
-          ${stats.map(v=>'<td>'+escapeHTML(v===''?'–':v)+'</td>').join('')}</tr>`;
-      }).join('');
-      output.innerHTML=`<div class="euro-bar"><strong>${escapeHTML(league.name)}</strong>
-        <button type="button" aria-expanded="false">Full stats</button></div>
-        <div class="standings-table-wrap"><table class="standings-table" aria-label="${escapeAttr(league.name)}">
-        <thead><tr>${['#','Club','P','GD','Pts','W','D','L','GF','GA'].map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead>
-        <tbody>${rows}</tbody></table></div>`;
-      output.querySelector('button').onclick=function(){
-        const full=output.classList.toggle('euro-full');
-        this.textContent=full?'Compact':'Full stats';
-        this.setAttribute('aria-expanded',String(full));
-      };
-      output.classList.remove('euro-full');
+      if(query) output.querySelectorAll('.compact-standing-row,.standing-row').forEach((row,i)=>{
+        if(normaliseTeamName(league.clubs[i].Team).includes(query)) row.classList.add('euro-hit');
+      });
     }
     function filter(){
       const previous=select.value, query=normaliseTeamName(search.value.trim());
       select.replaceChildren();
       leagues.forEach(({name,clubs},index)=>{
-        if(!query || [name,...clubs.map(c=>c.name)].some(v=>normaliseTeamName(v).includes(query)))
+        if(!query || [name,...clubs.map(c=>c.Team)].some(v=>normaliseTeamName(v).includes(query)))
           select.add(new Option(name,index));
       });
       select.disabled=!select.length;

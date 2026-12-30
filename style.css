@@ -1564,37 +1564,12 @@
   .calcium-sport-panel .my-games-date .calcium-sport-play-day{font-size:9px;padding:3px 5px}
 }
 
-.home-switch-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
-.euro-head,.euro-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px;background:#001a20;flex-wrap:wrap}
+.rest-europe-view #homeSection > :is(.mobile-title-row,.home-switch-tabs,#dateTabs){display:none!important}
+.category-menu a.rest-europe-link{color:var(--text);border-top:1px solid var(--line);background:#07343d}
+.rest-europe-link span:last-child{color:var(--muted)}
+.euro-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .euro-head h2{margin:4px 0 0}
 .euro-head input,.euro-head select{min-width:0;flex:1 1 250px;max-width:100%}
 .euro-head :focus-visible{outline:2px solid var(--accent)}
-.euro-bar{background:#07343d;padding:14px 20px}
-#europePanel button{background:var(--panel2);border:1px solid var(--muted);border-radius:10px;color:white;padding:8px 12px;font-weight:800}
-.euro-bar button{display:none}
-#euroTable table{min-width:0;font-variant-numeric:tabular-nums}
-#euroTable :is(th,td){padding:10px 8px;white-space:nowrap}
-#euroTable :is(th,td):nth-child(2){text-align:left}
-#euroTable tbody th{color:white;text-transform:none;font-size:15px;letter-spacing:0;white-space:normal}
-#euroTable small{display:block;color:var(--muted);margin-top:3px;font-weight:600}
-#euroTable td:nth-child(5){font-weight:950;background:#ffffff09}
-#euroTable .team-logo-empty{display:none}
-.euro-hit,#euroTable tbody tr:hover{background:#ffffff10}
-@media(max-width:850px){
- .home-switch-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
- .euro-head,.euro-bar{padding:14px;gap:10px}
- .euro-bar button{display:block}
- #euroTable:not(.euro-full) tr>:nth-child(n+6){display:none}
- #euroTable.euro-full table{min-width:610px}
- #euroTable :is(th,td){padding:9px 4px;font-size:13px}
- #euroTable tbody th{font-size:13px;overflow-wrap:anywhere}
- #euroTable .team-logo{width:26px;height:26px;min-width:26px;min-height:26px;padding:3px}
- #euroTable .rank-badge{min-width:25px;height:26px;font-size:13px;padding:0 4px}
-}
-@media(max-width:850px){
- #euroTable:not(.euro-full) table{table-layout:fixed;width:100%}
- #euroTable:not(.euro-full) tr>:first-child{width:34px}
- #euroTable:not(.euro-full) tr>:nth-child(2){width:auto}
- #euroTable:not(.euro-full) tr>:nth-child(n+3){width:38px}
- #euroTable .team-cell>div{min-width:0;white-space:normal}
-}
+#europePanel{padding:clamp(12px,3vw,24px)}
+#euroTable .euro-hit{outline:2px solid var(--accent);outline-offset:-2px}
