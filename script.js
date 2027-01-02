@@ -2818,6 +2818,25 @@ function compareStandingRows(a,b){
   );
 
   const ruleKey=getStandingsRuleKey();
+  // FC25's confirmed knockout draw settles qualification ties in League A.
+  if(ruleKey==='nations-league' && getNationsLeagueLevel(a,getStandingGroupKey(a))==='A'){
+    const group=new Set((appData.standings||[])
+      .filter(row=>getStandingGroupKey(row)===getStandingGroupKey(a))
+      .map(row=>normaliseTeamName(row.Team)));
+    const qualified=new Set();
+    for(const match of getCompetitionMatches()){
+      if(!/^\s*quarter[\s-]*finals?\b/i.test(match.Round||'')) continue;
+      for(const team of [match.HomeTeam,match.AwayTeam]){
+        const key=normaliseTeamName(team);
+        if(key && group.has(key)) qualified.add(key);
+      }
+    }
+    if(qualified.size===2){
+      const difference=Number(qualified.has(normaliseTeamName(b.Team))) -
+        Number(qualified.has(normaliseTeamName(a.Team)));
+      if(difference) return difference;
+    }
+  }
   const rules=TABLE_TIEBREAKER_RULES[ruleKey] || TABLE_TIEBREAKER_RULES.default;
 
   for(const metric of rules){

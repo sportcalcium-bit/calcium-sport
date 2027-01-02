@@ -1,10 +1,10 @@
-const CACHE_NAME = "calcium-sport-crests-7132";
+const CACHE_NAME = "calcium-sport-crests-7133";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./logo-fallbacks.js?v=4",
-  "./script.js?v=7132",
+  "./script.js?v=7133",
   "./lineup-editor.js",
   "./manifest.webmanifest",
   "./calcium-logo.jpeg"
